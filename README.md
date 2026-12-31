@@ -1,58 +1,79 @@
-libyajl2-gem
-============
+# libyajl2
 
-[![Build Status](https://travis-ci.org/chef/libyajl2-gem.svg?branch=master)](https://travis-ci.org/chef/libyajl2-gem)
-[![Code Climate](https://codeclimate.com/github/chef/libyajl2-gem.svg)](https://codeclimate.com/github/chef/libyajl2-gem)
-[![Gem Version](https://badge.fury.io/rb/libyajl2.svg)](http://badge.fury.io/rb/libyajl2)
+[![Gem Version](https://badge.fury.io/rb/libyajl2.svg)](https://badge.fury.io/rb/libyajl2)
 
-gem to install the libyajl2 c-library for distributions which do not have it
+This gem builds and installs a bundled copy of the [yajl](https://github.com/lloyd/yajl) 2.x JSON C library, for systems that don't provide one. It only ships the library and its headers. To parse or generate JSON from Ruby, use [ffi-yajl](https://github.com/chef/ffi-yajl), which depends on this gem.
 
-## NOTE
+## Installation
 
-To build this depends on libgmp and its headers being installed.  On Ubuntu:
+Building the library requires a C compiler and `make`.
 
+```shell
+gem install libyajl2
 ```
+
+### Using the system yajl library
+
+Set `USE_SYSTEM_LIBYAJL2` when installing to skip building the bundled library:
+
+```shell
+USE_SYSTEM_LIBYAJL2=1 gem install libyajl2
+```
+
+You then need to install yajl 2.x yourself, for example from your operating system's packages.
+
+## Usage
+
+The gem provides the paths to the bundled library and its headers:
+
+```ruby
+require "libyajl2"
+
+Libyajl2.opt_path     # directory containing the compiled library
+Libyajl2.include_path # directory containing the yajl/*.h headers
+```
+
+For example, to compile an extension against the bundled headers, add this to its `extconf.rb`:
+
+```ruby
+require "mkmf"
+require "libyajl2"
+
+$CFLAGS = "-I#{Libyajl2.include_path} #{$CFLAGS}"
+```
+
+## Troubleshooting
+
+If the install fails with an "unhandled exception" from `extconf.rb`, the compiler or linker failed. The actual error is in `make.out`, in the same directory as `extconf.rb`:
+
+```shell
+cat "$(gem env gemdir)/gems/libyajl2-<version>/ext/libyajl2/make.out"
+```
+
+### `cannot find -lgmp`
+
+Some Ruby builds link against libgmp, so its development package has to be installed. On Debian and Ubuntu:
+
+```shell
 apt-get install libgmp-dev
 ```
 
-If you get a mysterious "unhandled exception" build failure like:
+## Development
 
-```
-Building native extensions.  This could take a while...
-ERROR:  Error installing libyajl2:
-  ERROR: Failed to build gem native extension.
+The yajl source is a git submodule, so clone the repository with `--recurse-submodules`. Then build the library and run the specs:
 
-      /home/lamont/.rvm/rubies/ruby-2.2.3/bin/ruby -r ./siteconf20151209-53133-1aq7vdk.rb extconf.rb
-      creating Makefile
-      /home/lamont/.rvm/gems/ruby-2.2.3/gems/libyajl2-1.2.0/ext/libyajl2
-      extconf.rb:104:in `makemakefiles': unhandled exception
-        from extconf.rb:138:in `<main>'
-
-        extconf failed, exit code 1
-
-        Gem files will remain installed in /home/lamont/.rvm/gems/ruby-2.2.3/gems/libyajl2-1.2.0 for inspection.
-        Results logged to /home/lamont/.rvm/gems/ruby-2.2.3/extensions/x86_64-linux/2.2.0/libyajl2-1.2.0/gem_make.out
+```shell
+bundle install
+bundle exec rake prep    # copy the yajl source and apply our patches
+bundle exec rake compile # build the library
+bundle exec rake headers # copy the headers into place
+bundle exec rake spec
 ```
 
-Look at the output of make.out in the same directory as extconf.rb, for my
-example above that looks like:
+Use Linux for development. On macOS, `rake compile` currently fails when it installs the headers.
 
-```
-# cat /home/lamont/.rvm/gems/ruby-2.2.3/gems/libyajl2-1.2.0/ext/libyajl2/make.out
-compiling yajl_buf.c
-compiling yajl.c
-compiling yajl_gen.c
-compiling yajl_tree.c
-compiling yajl_encode.c
-compiling yajl_parser.c
-compiling yajl_alloc.c
-compiling yajl_version.c
-compiling yajl_lex.c
-linking shared-object libyajl.so
-/usr/bin/ld: cannot find -lgmp
-collect2: error: ld returned 1 exit status
-make: *** [libyajl.so] Error 1
-```
+Changes to yajl itself go in `ext/libyajl2/patches` as patch files, which `rake prep` applies in filename order.
 
-Which gives the correct error that -lgmp was not found...
+## License
 
+This gem is licensed under the Apache License 2.0. See [LICENSE](./LICENSE). The bundled yajl library is covered by its own [license](https://github.com/lloyd/yajl/blob/master/COPYING).
