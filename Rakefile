@@ -133,90 +133,24 @@ end
 
 RSpec::Core::RakeTask.new(:spec)
 
-if RUBY_VERSION.to_f >= 1.9
-  namespace :integration do
-    begin
-      require "kitchen"
-    rescue LoadError
-      task :vagrant do
-        puts "test-kitchen gem is not installed"
-      end
-      task :cloud do
-        puts "test-kitchen gem is not installed"
-      end
-    else
-      desc "Run Test Kitchen with Vagrant"
-      task :vagrant do
-        Kitchen.logger = Kitchen.default_file_logger
-        Kitchen::Config.new.instances.each do |instance|
-          instance.test(:always)
-        end
-      end
-
-      desc "Run Test Kitchen with cloud plugins"
-      task :cloud do
-        if ENV["TRAVIS_PULL_REQUEST"] != "true"
-          ENV["KITCHEN_YAML"] = ".kitchen.cloud.yml"
-          sh "kitchen test --concurrency 4"
-        end
-      end
-    end
-  end
-  namespace :style do
-    desc "Run Ruby style checks"
-    begin
-      require "chefstyle"
-      require "rubocop/rake_task"
-    rescue LoadError
-      task :rubocop do
-        puts "rubocop gem is not installed"
-      end
-    else
-      RuboCop::RakeTask.new(:rubocop) do |t|
-        t.fail_on_error = false
-      end
-    end
-
-    desc "Run Ruby smell checks"
-    begin
-      require "reek/rake/task"
-    rescue LoadError
-      task :reek do
-        puts "reek gem is not installed"
-      end
-    else
-      Reek::Rake::Task.new(:reek) do |t|
-        t.fail_on_error = false
-        t.config_file = ".reek.yml"
-      end
-    end
-  end
-else
-  namespace :integration do
-    task :vagrant do
-      puts "test-kitchen unsupported on ruby 1.8"
-    end
-    task :cloud do
-      puts "test-kitchen unsupported on ruby 1.8"
-    end
-  end
-  namespace :style do
+namespace :style do
+  desc "Run Ruby style checks"
+  begin
+    require "chefstyle"
+    require "rubocop/rake_task"
+  rescue LoadError
     task :rubocop do
-      puts "rubocop unsupported on ruby 1.8"
+      puts "rubocop gem is not installed"
     end
-    task :reek do
-      puts "reek unsupported on ruby 1.8"
+  else
+    RuboCop::RakeTask.new(:rubocop) do |t|
+      t.fail_on_error = false
     end
   end
 end
 
 desc "Run all style checks"
-task :style => ["style:rubocop", "style:reek"]
+task :style => ["style:rubocop"]
 
-desc "Run style + spec tests by default on travis"
-task :travis => %w{spec style}
-
-desc "Run style, spec and test kichen on travis"
-task :travis_all => ["spec", "integration:cloud", "style"]
-
-task :default => ["spec", "integration:vagrant", "style"]
+desc "Run spec + style tests by default"
+task :default => %w{spec style}

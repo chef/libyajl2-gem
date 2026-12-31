@@ -28,5 +28,3 @@ Gemfile.lock
 /lib/libyajl2/vendored-libyajl2/include/yajl
 !/lib/libyajl2/vendored-libyajl2/lib/.gitkeep
 !/lib/libyajl2/vendored-libyajl2/include/yajl/.gitkeep
-
-.kitchen
